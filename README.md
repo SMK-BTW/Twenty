@@ -1,31 +1,41 @@
-# Music Recommendation Baselines (Yandex Yambda-50M)
+# Music Recommendation on Yandex Yambda-50M: Does Audio Help?
 
-Recommend songs a user has not heard yet, using implicit listening feedback. This stage builds
-the data pipeline, a naive benchmark, and a course-level baseline:
+Recommend songs a user has not heard yet, using implicit listening feedback. We compare a naive
+benchmark, a course-level baseline, and two models that add Yambda's precomputed audio embeddings:
 
 | Model | Idea |
 |---|---|
 | **MostPopular** (naive) | Recommend the songs with the most distinct listeners in training, skipping songs the user already heard. Same list for everyone. |
 | **ItemKNN-cosine** (baseline) | Item-based k-nearest-neighbours. Songs are vectors of their listeners. Each song keeps its *k* most cosine-similar songs (`sklearn.neighbors.NearestNeighbors`, brute force). A candidate's score is the sum of its similarities to the user's songs. *k* is tuned on validation. |
+| **Audio-only** (ablation) | User profile = mean audio vector of their training songs; candidates ranked by cosine similarity. Falls back to popularity when audio is missing. |
+| **Hybrid** (main model) | `alpha * KNN + (1 - alpha) * audio`, each scaled to 0-1. `alpha` is tuned on validation. Falls back to KNN when audio is missing. |
 
-## Quick start
-
-Open `Machine_Learning_Project.ipynb` and run all cells. The first code cell installs the exact
-pinned library versions:
+## Quick start: regenerate the main results
 
 ```
-numpy==2.1.3 pandas==2.2.3 scipy==1.14.1 scikit-learn==1.6.1 duckdb==1.1.3
-pyarrow==18.1.0 huggingface_hub==0.26.5
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python make_results.py
 ```
 
-Running locally, use a fresh virtual environment (`python -m venv .venv`) so these don't clash with
-other projects. The first run downloads about 750 MB (kept in `data/`), and the full pipeline takes about 10-15 min on a laptop.
+`make_results.py` runs `Machine_Learning_Project.ipynb` top to bottom and rewrites everything in
+`results/` (`main_table.csv`, `main_figure.png`, the error-analysis and sensitivity files, and
+`experiment_log.csv`, which it starts fresh each run). It then prints the main table. Run it from
+anywhere; it uses paths relative to the repository.
 
-On Colab, use the badge at the top of the notebook. Restart the runtime once after the install cell if
-Colab asks.
+The first run downloads about 750 MB of listens plus the 13.8 GB audio embeddings into `data/` (cached
+afterwards). The baseline pipeline takes about 10-15 min on a laptop, plus the audio steps.
 
-Tested with Python 3.10 on Windows (8 GB RAM). The pinned versions also install on Python 3.13 (Colab).
-Results are deterministic. The baseline pipeline has no random steps, and the exploration sample uses `REPEATABLE (42)`.
+Use a fresh virtual environment so the pinned versions don't clash with other projects. Pins are in
+`requirements.txt` and also in the notebook's first code cell.
+
+To work interactively instead, open `Machine_Learning_Project.ipynb` and run all cells. On Colab, use the
+badge at the top of the notebook and restart the runtime once after the install cell if Colab asks.
+
+Verified on Python 3.13 (Windows, 8 GB RAM). Results are deterministic: the models have no random steps,
+ties are broken by popularity then song id, the bootstrap uses a fixed seed (0), and the exploration
+sample uses `REPEATABLE (42)`.
 
 ## Pipeline
 
@@ -52,8 +62,14 @@ Results are deterministic. The baseline pipeline has no random steps, and the ex
 
 ## Layout
 
-Everything is in `Machine_Learning_Project.ipynb`:
+The code is in `Machine_Learning_Project.ipynb`; `make_results.py` runs it end to end.
 
 1. **setup**: pinned installs
 2. **initial exploration (proposal)**: 100k-row sample of `multi_event.parquet` (seeded), event types, cleaning, `validate_recommendations`
 3. **baseline pipeline**: data, split, models, metrics and validation, tuning, baseline table, diagnostics
+4. **adding audio**: Audio-only and Hybrid models, alpha tuning on validation, four-model comparison on test
+5. **results package**: bootstrap 95% CIs and paired tests, main table and figure, error analysis, alpha sweep
+   and k sensitivity, experiment log. Outputs are saved in `results/`.
+
+Other files: `requirements.txt` (pinned versions), `make_results.py` (one-command regeneration), and the
+milestone reports and slides.
