@@ -110,7 +110,7 @@ with the same conclusions.
 
 ## Layout
 
-Everything is in `Machine_Learning_Project.ipynb`:
+The code is in `Machine_Learning_Project.ipynb`; `make_results.py` runs it end to end.
 
 1. **setup**: pinned installs
 2. **initial exploration (proposal)**: 100k-row sample of `multi_event.parquet` (seeded), event types, cleaning, `validate_recommendations`
